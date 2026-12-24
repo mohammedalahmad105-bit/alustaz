@@ -11,7 +11,7 @@ const world = (cur, second, rate) => { DB.open(':memory:'); DB.tx(() => setupCom
 const DIR = { sale: [-1, 1], sale_return: [1, -1], purchase: [1, -1], purchase_return: [-1, 1], stock_in: [1, 0], stock_out: [-1, 0], opening_stock: [1, 0] };
 
 function run(seed, cur, second, rate, neg, N = 260) {
-  const A = world(cur, second, rate); const unit = Math.max(10 ** -{ SYP: 0, USD: 2, JOD: 3 }[cur], .01 * rate * 1.3), // أكبر أثر لتقريب سطر واحد: سنت من العملة الثانية بسعر صرفها
+  const A = world(cur, second, rate); const b0 = { SYP: 1, USD: .01, JOD: .001 }[cur], unit = Math.max(10 ** -{ SYP: 0, USD: 2, JOD: 3 }[cur], .01 * rate * 1.3), // أكبر أثر لتقريب سطر واحد: سنت من العملة الثانية بسعر صرفها
      k = cur === 'SYP' ? 13000 : 1;
   if (neg) c('settings.save', { allow_negative: true });
   let s = seed; const r = n => (s = (s * 48271) % 2147483647) % n, W = [1, c('warehouses.save', { name: 'فرع' })];
@@ -40,10 +40,10 @@ function run(seed, cur, second, rate, neg, N = 260) {
   const prio = t => t === 'opening_stock' ? 0 : ['purchase', 'stock_in'].includes(t) ? 1 : 2; D.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : prio(a.type) - prio(b.type) || a.id - b.id);
   for (const d of D) {
     const wq = (w, i, q) => { whq[w + ':' + i] = (whq[w + ':' + i] ?? 0) + q; };
-    const put = (i, q, v) => { moves++; Q[i] ??= 0; V[i] ??= 0; if (Q[i] < -1e-9) { const x = v / q; Q[i] += q; V[i] = Q[i] * x; variance = true; } else { Q[i] += q; V[i] += v; } C[i] = Q[i] > 1e-9 ? V[i] / Q[i] : v / q; };
+    const put = (i, q, v) => { v = Math.round(v / b0 + 1e-6) * b0; moves++; Q[i] ??= 0; V[i] ??= 0; if (Q[i] < -1e-9) { const x = v / q; Q[i] += q; V[i] = Q[i] * x; variance = true; } else { Q[i] += q; V[i] += v; } C[i] = Q[i] > 1e-9 ? V[i] / Q[i] : v / q; };
     const take = (i, q) => { moves++; Q[i] ??= 0; V[i] ??= 0; const have = Math.max(Q[i], 0), v = q <= have + 1e-9 ? (have ? V[i] * q / have : 0) : (have ? V[i] : 0) + (q - have) * (C[i] ?? 0); if (q > have + 1e-9) variance = true; Q[i] -= q; V[i] -= v; if (Q[i] > 1e-9) C[i] = V[i] / Q[i]; return v; };
     const st = d.lines.filter(l => l.kind === 'stock'), sg = DIR[d.type];
-    let g = 0; const net = d.lines.map(l => { const n = l.qty * l.price * (1 - l.discount / 100); g += n; return n; }), tax = d.lines.reduce((a, l, i) => a + (net[i] - (g ? d.discount * net[i] / g : 0)) * l.tax_rate / 100, 0), cu = { SYP: 1, USD: .01, JOD: .001, EUR: .01 }[d.currency];
+    const cu = { SYP: 1, USD: .01, JOD: .001, EUR: .01 }[d.currency]; let g = 0; const net = d.lines.map(l => { const gr = Math.round(l.qty * l.price / cu + 1e-6) * cu, n = gr - Math.round(gr * l.discount / 100 / cu + 1e-6) * cu; g += n; return n; }), tax = d.lines.reduce((a, l, i) => a + (net[i] - (g ? d.discount * net[i] / g : 0)) * l.tax_rate / 100, 0);
     if (sg?.[1]) { near(d.total, g - d.discount + tax + d.extra, cu * d.lines.length * 2, `إجمالي ${d.type} ${d.number}`); if (d.party_id) party[d.party_id] = (party[d.party_id] ?? 0) + sg[1] * (d.total - d.paid) * d.rate; }
     if (d.type.startsWith('sale')) sales += sg[1] * (g - d.discount) * d.rate;
     if (sg) { let extraBase = d.type === 'purchase' ? d.extra * d.rate : 0; const nets = d.lines.map((l, i) => net[i] - (g ? d.discount * net[i] / g : 0)), tot = nets.reduce((a, b) => a + b, 0), bn = nets.map(n => (n * d.rate) + (tot ? extraBase * n / tot : 0)), sb = d.lines.reduce((a, l, i) => a + (l.kind === 'stock' ? bn[i] : 0), 0);
@@ -82,6 +82,10 @@ test('أمين المستودع لا يرى أسعار الشراء، والمب
 test('الضريبة الافتراضية تتبعها المواد العادية وتبقى المادة المعفاة معفاة', () => {
   world('SAR'); const mk = (name, tax_rate) => c('items.save', { name, tax_rate, units: [{ name: 'ق', factor: 1 }] }), rate = id => c('items.list').find(x => x.id === id).tax_rate;
   const a = mk('عادية', 0); c('settings.save', { default_tax: 15 }); assert.equal(rate(a), 15); const e = mk('معفاة', 0); c('settings.save', { default_tax: 16 }); assert.equal(rate(a), 16); assert.equal(rate(e), 0);
+});
+test('كسر صغير متبقٍ لا يشوّه كلفة البيع على المكشوف', () => {
+  const A = world('USD'); c('settings.save', { allow_negative: true }); const i = c('items.save', { name: 'x', units: [{ name: 'ق', factor: 1 }] }), d = (type, qty, price) => c('docs.save', { type, date: '2025-01-01', warehouse_id: 1, cash_account_id: A.cash, lines: [{ item_id: i, unit: 'ق', qty, price }] });
+  d('purchase', 1, 5.55); d('sale', 0.999, 9); d('sale', 100.001, 9); near(DB.one('SELECT sum(debit-credit)/1000.0 v FROM journal_lines WHERE account_id=?', A.cogs).v, 101 * 5.55, 0.03, 'كلفة المبيعات');
 });
 test('التفقيط', async () => { const { words } = await import('../public/js/tafqit.js'); for (const [n, t] of [[0, 'صفر'], [21, 'واحد وعشرون'], [200, 'مئتان'], [2000, 'ألفان'], [3000, 'ثلاثة آلاف'], [11000, 'أحد عشر ألفاً'], [200000, 'مئتا ألف'], [200500, 'مئتا ألف وخمسمئة'], [2000000, 'مليونان']]) assert.equal(words(n), t); });
 const seeds = Number(process.env.SEEDS || 3), from = Number(process.env.FROM || 1);

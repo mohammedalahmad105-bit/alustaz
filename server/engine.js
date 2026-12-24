@@ -280,7 +280,8 @@ export function replay(itemIds) {
           variance = before + value - s.value;
         } else s.value += value;
       }
-      if (s.qty > 0) s.cost = s.value / s.qty; else if (m.qty > 0 && q) s.cost = value / q;
+      // الإخراج لا يغير متوسط الوحدة؛ إعادة اشتقاقه من قيمة مقرّبة تضخّم الخطأ حين يبقى كسر صغير
+      if (m.qty > 0) s.cost = s.qty > 0 && s.qty >= q ? s.value / s.qty : value / q;
       byLine.set(m.line_id, { value, qty: m.qty });
     }
     if (value !== m.value || variance !== m.variance) { run('UPDATE moves SET value=?,variance=? WHERE id=?', value, variance, m.id); changedDocs.add(m.doc_id); }
