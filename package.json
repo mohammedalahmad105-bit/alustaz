@@ -1,6 +1,6 @@
 {
   "name": "alustaz",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "الأستاذ — نظام محاسبة ومخزون عربي",
   "private": true,
   "type": "module",
@@ -26,6 +26,8 @@
       "server",
       "public",
       "desktop/main.js",
+      "desktop/update.js",
+      "desktop/preload.cjs",
       "desktop/icon.png"
     ],
     "directories": {
@@ -56,10 +58,18 @@
         "ar_SA"
       ],
       "artifactName": "Alustaz-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "mohammedalahmad105-bit",
+      "repo": "alustaz"
     }
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -17,13 +17,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - run: npx electron-builder --win --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next
       - run: npm install --no-save playwright
-      - name: Upgrade over 1.0.0, full UI test on the installed app, uninstall
+      - name: Upgrade over 1.0.1, auto-update, full UI test on the installed app, uninstall
         shell: pwsh
         run: |
           function Check($m) { if ($LASTEXITCODE) { throw $m } }
           $exe = "$env:LOCALAPPDATA\Programs\alustaz\Alustaz.exe"
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.0.0/Alustaz-Setup-1.0.0.exe" -OutFile old.exe
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.0.1/Alustaz-Setup-1.0.1.exe" -OutFile old.exe
           Start-Process ./old.exe -ArgumentList '/S' -Wait
           node desktop/keep.mjs $exe create; Check 'old version'
           $setup = (Get-ChildItem dist/Alustaz-Setup-*.exe).FullName
@@ -31,6 +32,8 @@ jobs:
           if (-not (Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk)) { throw 'no desktop shortcut' }
           node desktop/keep.mjs $exe check; Check 'data after upgrade'
           node desktop/full.mjs $exe dist/shots; Check 'full test'
+          node desktop/updatetest.mjs $exe next 99.0.0; Check 'auto update'
+          node desktop/keep.mjs $exe check; Check 'data after auto update'
           Start-Process "$env:LOCALAPPDATA\Programs\alustaz\Uninstall Alustaz.exe" -ArgumentList '/S' -Wait
           Start-Sleep 8
           if (Test-Path $exe) { throw 'still installed' }
@@ -42,6 +45,8 @@ jobs:
           name: alustaz-windows
           path: |
             dist/Alustaz-Setup-*.exe
+            dist/Alustaz-Setup-*.exe.blockmap
+            dist/latest.yml
             dist/shots
   release: # نشر الملف الذي نجح فحصه، عند رفع وسم إصدار فقط
     if: startsWith(github.ref, 'refs/tags/v')
@@ -60,7 +65,9 @@ jobs:
 
             نزّل `Alustaz-Setup` من الأسفل وشغّله، ثم افتح أيقونة «الأستاذ» من سطح المكتب.
             البرنامج غير موقّع بشهادة، فإذا ظهر تحذير من ويندوز اضغط More info ثم Run anyway.
+            من النسخة 1.1.0 يحدّث البرنامج نفسه.
             التحديث فوق نسخة سابقة لا يحذف بياناتك.
         run: | # يعمل سواء أُنشئ الإصدار من صفحة GitHub أو رُفع الوسم وحده
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "الأستاذ ${TAG#v}" --notes "$NOTES"
-          gh release upload "$TAG" out/Alustaz-Setup-*.exe --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" out/Alustaz-Setup-*.exe out/Alustaz-Setup-*.exe.blockmap --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" out/latest.yml --repo "$GITHUB_REPOSITORY" --clobber # أخيراً: وجوده يعلن النسخة للبرامج المثبتة

@@ -89,4 +89,4 @@ server.listen(PORT, HOST, () => {
   console.log(`\n  Data: ${DATA}\n`);
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { DB.close(); process.exit(0); });
-process.parentPort?.on('message', () => { DB.close(); process.exit(0); }); // إغلاق من نافذة سطح المكتب
+process.parentPort?.on('message', e => { if (e.data === 'backup-stop' && isSetup()) try { DB.backup(BK); } catch (x) { console.error('تعذر النسخ قبل التحديث', x); } DB.close(); process.exit(0); }); // إغلاق من نافذة سطح المكتب

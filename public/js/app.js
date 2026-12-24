@@ -28,11 +28,14 @@ function palette() {
   });
 }
 function theme() { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; localStorage.setItem('theme', r.dataset.theme); }
+const updateBar = v => { const e = $('#upd'); if (e) fill(e, h('div', { class: 'note' }, `النسخة ${v} جاهزة، وستُركّب عند إغلاق البرنامج. `, btn('إعادة التشغيل الآن', () => window.desktop.restart(), 'sm'))); };
+window.desktop?.onReady(updateBar);
 function shell() {
   const side = h('nav', { class: 'side', 'aria-label': 'القائمة الرئيسية' }, h('div', { class: 'brand' }, 'الأستاذ', h('small', null, S.boot.company.name)),
     NAV.map(([g, l]) => { l = l.filter(x => allowed(x[2])); if (!l.length) return null; const a = l.map(([t, u]) => h('a', { href: u, onclick: () => side.classList.remove('open') }, t)); return g ? h('details', { name: 'nav' }, h('summary', null, g), a) : a; }));
   fill(app, h('div', { class: 'shell' }, side, h('div', { class: 'main' }, h('div', { class: 'top' }, h('button', { class: 'btn menu', onclick: () => side.classList.toggle('open') }, 'القائمة'),
-    h('button', { class: 'find', onclick: palette }, 'بحث سريع', h('kbd', null, 'Ctrl K')), h('span', { class: 'sp' }), h('span', { class: 'mut who' }, `${S.boot.user.name} (${S.boot.user.role_name})`), btn('المظهر', theme, 'sm'), btn('خروج', async () => { if (S.dirty && !await ask('خروج', 'لديك تعديلات غير محفوظة. هل تريد الخروج دون حفظها؟', 'خروج دون حفظ', 1)) return; S.dirty = false; await post('/api/logout'); location.reload(); }, 'sm')), h('main', { id: 'page' }))));
+    h('button', { class: 'find', onclick: palette }, 'بحث سريع', h('kbd', null, 'Ctrl K')), h('span', { class: 'sp' }), h('span', { class: 'mut who' }, `${S.boot.user.name} (${S.boot.user.role_name})`), btn('المظهر', theme, 'sm'), btn('خروج', async () => { if (S.dirty && !await ask('خروج', 'لديك تعديلات غير محفوظة. هل تريد الخروج دون حفظها؟', 'خروج دون حفظ', 1)) return; S.dirty = false; await post('/api/logout'); location.reload(); }, 'sm')), h('div', { id: 'upd' }), h('main', { id: 'page' }))));
+  window.desktop?.status().then(s => s?.ready && updateBar(s.ready));
 }
 
 async function dashboard(p) {
