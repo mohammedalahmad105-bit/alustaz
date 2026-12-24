@@ -1,5 +1,5 @@
 // نافذة سطح المكتب: تشغّل الخادم في عملية منفصلة وتعرض الواجهة دون متصفح
-import { app, BrowserWindow, Menu, dialog, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, Menu, dialog, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -67,10 +67,10 @@ function menu() {
   ]));
 }
 function open() {
+  session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); // لا تنزيل قواميس من الإنترنت
   win = new BrowserWindow({ width: 1280, height: 800, minWidth: 400, minHeight: 500, show: false, title: 'الأستاذ', icon: path.join(ROOT, 'desktop/icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   const w = win.webContents;
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
-  w.session.setSpellCheckerEnabled(false); // لا تنزيل قواميس من الإنترنت
   w.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.on('will-navigate', (e, u) => { if (new URL(u).origin !== origin()) e.preventDefault(); });
   w.session.setPermissionRequestHandler((_, p, ok) => ok(p === 'clipboard-sanitized-write'));

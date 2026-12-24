@@ -12,9 +12,16 @@ export function h(tag, props, ...kids) {
 export const put = (e, kids) => { for (const k of [kids].flat(9)) if (k != null && k !== false) e.append(k); return e; };
 export const fill = (e, ...k) => { e.replaceChildren(); return put(e, k); };
 export async function post(url, p) {
-  let r; try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Alustaz': '1' }, body: JSON.stringify(p ?? {}) }); } catch { throw new Error('الخادم لا يستجيب. تأكد أن نافذة البرنامج مفتوحة'); }
-  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'حدث خطأ'); e.code = j.code; if (j.code === 'AUTH' && S.boot) { S.dirty = false; location.reload(); } throw e; } return j;
+  const body = JSON.stringify(p ?? {}, (_, v) => { if (Number.isNaN(v)) throw new Error('توجد خانة فيها رقم غير مفهوم. راجع الأرقام التي أدخلتها'); return v; });
+  let r; try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Alustaz': '1' }, body }); } catch { throw new Error('الخادم لا يستجيب. تأكد أن نافذة البرنامج مفتوحة'); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'حدث خطأ'); e.code = j.code; if (j.code === 'AUTH' && S.boot) { await relogin(); return post(url, p); } throw e; } return j;
 }
+// انتهاء الجلسة أثناء العمل: يعيد الدخول فوق الشاشة نفسها كي لا يضيع السند المفتوح
+let again;
+const relogin = () => again ??= new Promise((ok, no) => {
+  const o = { username: S.boot.user.username, password: '' }; let done = false;
+  modal('انتهت الجلسة', close => h('form', { onsubmit: guard(async e => { e.preventDefault(); await post('/api/login', o); done = true; close(); }) }, h('p', null, `أدخل كلمة مرور ${S.boot.user.name} للمتابعة. ما كتبته على الشاشة باقٍ.`), field('كلمة المرور', inp(o, 'password', { type: 'password', dir: 'ltr', autocomplete: 'current-password' })), h('div', { class: 'end' }, h('button', { class: 'btn pri' }, 'متابعة'), btn('الدخول بمستخدم آخر', () => { S.dirty = false; location.reload(); }))), { onclose: () => { again = null; done ? ok() : no(new Error('انتهت الجلسة. سجّل الدخول للمتابعة')); } });
+});
 export const api = async (n, p) => (await post('/api/' + n, p)).data;
 export const can = (...c) => { const k = S.boot.user.caps; return k[0] === '*' || c.some(x => k.includes(x)); };
 export const cur = c => S.boot.currencies.find(x => x.code === (c || S.boot.base)) ?? { decimals: 2, code: c, rate: 1 };
@@ -85,4 +92,6 @@ export function csv(root, name) {
   const rows = [...root.querySelectorAll('table.data tr')].map(r => [...r.children].map(c => { let t = c.innerText.trim(); if (/^-?[\d,]+(\.\d+)?$/.test(t)) t = t.replaceAll(',', ''); else if (/^[=+@-]/.test(t)) t = "'" + t; return '"' + t.replaceAll('"', '""') + '"'; }).join(','));
   const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' })), download: name + '.csv' }); a.click(); URL.revokeObjectURL(a.href);
 }
+// تنبيه حين تكون القائمة مقتطعة، كي لا تبدو كاملة
+export const more = (R, max, which = 'أحدث') => R.length >= max && h('div', { class: 'note' }, `تظهر ${which} ${max || 500} نتيجة فقط. ضيّق البحث أو حدّد الفترة لترى الباقي.`);
 export const dayStr = (d = new Date()) => d.toLocaleDateString('en-CA');

@@ -1,6 +1,6 @@
 {
   "name": "alustaz",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "الأستاذ — نظام محاسبة ومخزون عربي",
   "private": true,
   "type": "module",

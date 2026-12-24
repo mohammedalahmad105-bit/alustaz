@@ -71,7 +71,7 @@ addEventListener('keydown', e => { if (!S.boot) return; if ((e.ctrlKey || e.meta
 function auth(st) {
   const o = { currency: 'SYP', second_currency: 'USD', second_rate: '', demo: false }, cs = st.currencies && Object.entries(st.currencies).map(([k, v]) => [k, v[0]]);
   const rate = h('span'); const lab = () => fill(rate, field(`سعر صرف ${st.currencies?.[o.second_currency]?.[0] ?? ''} مقابل ${st.currencies?.[o.currency]?.[0] ?? ''}`, inp(o, 'second_rate', { num: 1 })));
-  const go = async e => { e.preventDefault(); await post(st.setup ? '/api/login' : '/api/setup', o); start(); }; if (!st.setup) lab();
+  const go = async e => { e.preventDefault(); await post(st.setup ? '/api/login' : '/api/setup', o); history.replaceState(null, '', '#/'); start(); }; if (!st.setup) lab();
   fill(app, h('div', { class: 'auth' }, h('div', { class: 'dlg' }, h('h1', null, 'الأستاذ'), h('div', { class: 'mut' }, st.setup ? 'سجّل الدخول للمتابعة' : 'جهّز شركتك. تستغرق دقيقة واحدة'), h('form', { class: 'form', onsubmit: guard(go) },
     st.setup ? null : [field('اسم الشركة', inp(o, 'company', { required: true }), 'full'), field('العملة الأساسية (لا تتغير لاحقاً)', sel(o, 'currency', cs, lab)), field('عملة ثانية', sel(o, 'second_currency', [[null, 'بدون'], ...cs], v => v ? lab() : fill(rate))), h('div', { style: 'grid-column:1/-1' }, rate), field('اسمك', inp(o, 'name', { required: true }), 'full')],
     field('اسم المستخدم', inp(o, 'username', { required: true, autocomplete: 'username', dir: 'ltr' }), st.setup ? 'full' : ''), field('كلمة المرور', inp(o, 'password', { type: 'password', required: true, autocomplete: st.setup ? 'current-password' : 'new-password', dir: 'ltr', minlength: st.setup ? null : 6 }), st.setup ? 'full' : ''),

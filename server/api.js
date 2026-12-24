@@ -24,7 +24,7 @@ const leafCode = parent => { const p = exists('accounts', parent); const n = one
 function saveParty(p, user) {
   const row = { kind: p.kind === 'supplier' ? 'supplier' : 'customer', name: str(p.name, 'الاسم'), phone: opt(p.phone), address: opt(p.address), tax_no: opt(p.tax_no), credit_limit: milli(num(p.credit_limit, 'سقف الدين')), price_level: [1, 2, 3].includes(+p.price_level) ? +p.price_level : 3, due_days: Math.round(num(p.due_days, 'أيام الاستحقاق')), notes: opt(p.notes), active: p.active === false || p.active === 0 ? 0 : 1 };
   let id = p.id;
-  if (id) { const o = exists('parties', id); delete row.kind; update('parties', id, row); update('accounts', o.account_id, { name: row.name, currency: accCurrency(o.account_id, p.currency), active: row.active }); }
+  if (id) { const o = exists('parties', id); delete row.kind; if (!can(user, 'acc')) row.credit_limit = o.credit_limit; update('parties', id, row); update('accounts', o.account_id, { name: row.name, currency: accCurrency(o.account_id, p.currency), active: row.active }); }
   else {
     const g = E.acc(row.kind === 'supplier' ? 'suppliers' : 'customers');
     const a = insert('accounts', { code: leafCode(g), name: row.name, parent_id: g, type: row.kind === 'supplier' ? 'liability' : 'asset', currency: p.currency || null });
@@ -110,7 +110,7 @@ const REPORT_CAPS = { stock: ['reports', 'stock'], itemCard: ['reports', 'stock'
 // كل عملية: [الصلاحية, الدالة(p, user)]. عمليات الكتابة تُنفّذ كلها داخل معاملة واحدة.
 export const API = {
   'boot': ['any', (p, u) => ({
-    user: { id: u.id, name: u.name, role: u.role, role_name: ROLES[u.role].name, caps: ROLES[u.role].caps }, today: E.today(), company: getSetting('company'), base: E.base(), default_tax: getSetting('default_tax', 0), lock_date: getSetting('lock_date'), allow_negative: getSetting('allow_negative'), defaults: getSetting('accounts'),
+    user: { id: u.id, name: u.name, username: u.username, role: u.role, role_name: ROLES[u.role].name, caps: ROLES[u.role].caps }, today: E.today(), company: getSetting('company'), base: E.base(), default_tax: getSetting('default_tax', 0), lock_date: getSetting('lock_date'), allow_negative: getSetting('allow_negative'), defaults: getSetting('accounts'),
     currencies: all('SELECT * FROM currencies ORDER BY rate=1 DESC,code').map(c => ({ ...c, rate: E.rateOn(c.code, E.today()) })), accounts: all('SELECT a.*,p.kind party_kind,p.id party_id FROM accounts a LEFT JOIN parties p ON p.account_id=a.id ORDER BY a.code'),
     parties: all('SELECT p.*,a.code,a.currency FROM parties p JOIN accounts a ON a.id=p.account_id ORDER BY p.name').map(x => ({ ...x, credit_limit: dec(x.credit_limit) })), warehouses: all('SELECT * FROM warehouses ORDER BY id'), cost_centers: all('SELECT * FROM cost_centers ORDER BY code'), items: API['items.list'][1](p, u),
     docs: Object.fromEntries(Object.entries(DOCS).map(([k, v]) => [k, { name: v.name, kind: v.kind, cap: v.cap, party: v.party, stock: v.stock }])), types: TYPES,
@@ -248,7 +248,7 @@ export const API = {
   'audit': ['admin', p => all('SELECT id,at,user_name,action,entity,entity_id,summary,before FROM audit WHERE (summary LIKE ? OR user_name LIKE ?) ORDER BY id DESC LIMIT 400', `%${opt(p.q)}%`, `%${opt(p.q)}%`)],
   'settings.save': ['admin', (p, u) => {
     if (p.company) { str(p.company.name, 'اسم الشركة'); setSetting('company', Object.fromEntries(['name', 'phone', 'address', 'tax_no', 'footer'].map(k => [k, opt(p.company[k])]))); }
-    if ('default_tax' in p) { const t = num(p.default_tax, 'الضريبة'); if (t > 100) fail('الضريبة غير صالحة'); setSetting('default_tax', t); }
+    if ('default_tax' in p) { const t = num(p.default_tax, 'الضريبة'); if (t > 100) fail('الضريبة غير صالحة'); const was = getSetting('default_tax', 0); if (t !== was) run('UPDATE items SET tax_rate=? WHERE tax_rate=?', t, was); setSetting('default_tax', t); } // المواد ذات النسبة السابقة تتبع النسبة الجديدة
     if ('allow_negative' in p) { if (!p.allow_negative && one('SELECT 1 FROM (SELECT sum(qty) q FROM moves GROUP BY item_id,warehouse_id) WHERE q<0')) fail('توجد مواد برصيد سالب حالياً. سوّها قبل منع البيع على المكشوف'); setSetting('allow_negative', !!p.allow_negative); }
     if ('lock_date' in p) { if (p.lock_date && !/^\d{4}-\d\d-\d\d$/.test(p.lock_date)) fail('التاريخ غير صالح'); setSetting('lock_date', p.lock_date || null); }
     if (p.accounts) { const cur = getSetting('accounts'); for (const k in p.accounts) if (k in cur) { const a = exists('accounts', p.accounts[k]); if (!!a.is_group !== ['customers', 'suppliers'].includes(k)) fail(`«${a.name}» لا يصلح لهذا الاستخدام`); if (k === 'inventory' && cur[k] !== a.id && one('SELECT 1 FROM moves')) fail('لا يمكن تغيير حساب المخزون بعد تسجيل حركات'); cur[k] = a.id; } setSetting('accounts', cur); }
@@ -270,7 +270,7 @@ function fxLines(date) {
   return all(`SELECT l.account_id,a.name,l.currency,sum(l.fc) fc,sum(l.debit-l.credit) book FROM journal_lines l JOIN journals j ON j.id=l.journal_id JOIN accounts a ON a.id=l.account_id WHERE a.type IN('asset','liability') AND l.currency<>? AND l.account_id<>? AND j.date<=? GROUP BY 1,3`, b, inv, date)
     .map(r => { const rate = E.rateOn(r.currency, date), market = E.roundCur(r.fc * rate, b); return { ...r, rate, market, diff: market - r.book }; }).filter(r => r.diff);
 }
-for (const [k, f] of Object.entries(reports)) API['report.' + k] = [REPORT_CAPS[k] ?? 'reports', (p, u) => { const r = f(p); if (['stock', 'itemCard'].includes(k) && !can(u, 'cost')) for (const x of r.rows ?? r) { delete x.cost; delete x.value; } return r; }];
+for (const [k, f] of Object.entries(reports)) API['report.' + k] = [REPORT_CAPS[k] ?? 'reports', (p, u) => { const r = f(p); if (['stock', 'itemCard'].includes(k) && !can(u, 'cost')) for (const x of r.rows ?? r) { delete x.cost; delete x.value; if (x.doc_type?.startsWith('purchase') || ['stock_in', 'opening_stock'].includes(x.doc_type)) delete x.price; } return r; }];
 const WRITE = /\.(save|delete|import|act|run|close|count)$/;
 export function call(name, p, user) {
   const e = Object.hasOwn(API, name) ? API[name] : fail('عملية غير معروفة');

@@ -1,11 +1,11 @@
-import { S, $, h, fill, api, can, btn, link, guard, toast, field, inp, sel, chk, combo, accOpts, curOpts, cur, fmt, price, num, round, table, modal, formModal, ask, reboot, dayStr, enterNav, money, norm } from './ui.js';
+import { S, $, more, h, fill, api, can, btn, link, guard, toast, field, inp, sel, chk, combo, accOpts, curOpts, cur, fmt, price, num, round, table, modal, formModal, ask, reboot, dayStr, enterNav, money, norm } from './ui.js';
 import { printJournal } from './print.js';
 const V = t => ['receipt', 'payment'].includes(t);
 const jlink = r => r.ref_type === 'doc' && r.doc_type ? `#/doc/${r.doc_type}/${r.ref_id}` : `#/journal/${r.type}/${r.id ?? r.journal_id}`;
 export { jlink };
 export async function list(p, [type]) {
   const name = S.boot.types[type], f = { type, q: '', from: '', to: '' }, out = h('div', { class: 'sheet' }), ok = V(type) ? can('receipt') && (type === 'receipt' || can('acc')) : can('acc');
-  const load = guard(async () => fill(out, table([{ t: 'الرقم', k: 'number' }, { t: 'التاريخ', k: 'date', nw: 1 }, { t: 'الحساب', k: r => r.accounts?.replaceAll(',', '، ') }, { t: 'البيان', k: 'description' }, { t: `المبلغ (${S.boot.base})`, n: 1, k: r => fmt(r.amount) }, { t: 'المستخدم', k: 'user' }], await api('journals.list', f), { go: r => `#/journal/${type}/${r.id}`, empty: 'لا توجد سندات مطابقة' })));
+  const load = guard(async () => { const R = await api('journals.list', f); fill(out, more(R, 500), table([{ t: 'الرقم', k: 'number' }, { t: 'التاريخ', k: 'date', nw: 1 }, { t: 'الحساب', k: r => r.accounts?.replaceAll(',', '، ') }, { t: 'البيان', k: 'description' }, { t: `المبلغ (${S.boot.base})`, n: 1, k: r => fmt(r.amount) }, { t: 'المستخدم', k: 'user' }], R, { go: r => `#/journal/${type}/${r.id}`, empty: 'لا توجد سندات مطابقة' })); });
   let t; fill(p, h('div', { class: 'head' }, h('h1', null, name), ok && h('a', { class: 'btn pri', href: `#/journal/${type}/new` }, 'جديد', h('kbd', null, 'F2'))), h('div', { class: 'filters' }, field('بحث', inp(f, 'q', { placeholder: 'رقم أو حساب أو بيان', on: () => { clearTimeout(t); t = setTimeout(load, 250); } }), 'w'), field('من', inp(f, 'from', { type: 'date', on: load })), field('إلى', inp(f, 'to', { type: 'date', on: load }))), out);
   S.setKeys({ F2: () => { if (ok) location.hash = `#/journal/${type}/new`; } }); await load();
 }
