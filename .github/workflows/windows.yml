@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
-      - run: npx electron-builder --win --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next
+      - run: npx electron-builder --win --publish never "-c.extraMetadata.version=99.0.0" "-c.directories.output=next"
       - run: npm install --no-save playwright
       - name: Upgrade over 1.0.1, auto-update, full UI test on the installed app, uninstall
         shell: pwsh
