@@ -54,4 +54,6 @@ jobs:
             نزّل `Alustaz-Setup` من الأسفل وشغّله، ثم افتح أيقونة «الأستاذ» من سطح المكتب.
             البرنامج غير موقّع بشهادة، فإذا ظهر تحذير من ويندوز اضغط More info ثم Run anyway.
             التحديث فوق نسخة سابقة لا يحذف بياناتك.
-        run: gh release create "$TAG" out/Alustaz-Setup-*.exe --repo "$GITHUB_REPOSITORY" --verify-tag --title "الأستاذ ${TAG#v}" --notes "$NOTES"
+        run: | # يعمل سواء أُنشئ الإصدار من صفحة GitHub أو رُفع الوسم وحده
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "الأستاذ ${TAG#v}" --notes "$NOTES"
+          gh release upload "$TAG" out/Alustaz-Setup-*.exe --repo "$GITHUB_REPOSITORY" --clobber
