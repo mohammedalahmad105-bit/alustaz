@@ -4,9 +4,62 @@
   "description": "الأستاذ — نظام محاسبة ومخزون عربي",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --no-warnings server/index.js",
-    "test": "node --no-warnings --test test/*.test.js"
+    "test": "node --no-warnings --test test/*.test.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "main": "desktop/main.js",
+  "author": "Alustaz",
+  "build": {
+    "appId": "app.alustaz.desktop",
+    "productName": "Alustaz",
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ],
+    "files": [
+      "server",
+      "public",
+      "desktop/main.js",
+      "desktop/icon.png"
+    ],
+    "directories": {
+      "buildResources": "desktop"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.png"
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "desktop/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "shortcutName": "الأستاذ",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "ar_SA"
+      ],
+      "artifactName": "Alustaz-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   }
 }

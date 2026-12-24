@@ -82,10 +82,11 @@ const server = http.createServer(async (req, res) => {
   }
 });
 const openBrowser = () => { if (process.env.ALUSTAZ_OPEN) exec(`${process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open'} http://localhost:${PORT}`, () => {}); };
-server.on('error', e => { if (e.code === 'EADDRINUSE') openBrowser(); console.error(e.code === 'EADDRINUSE' ? `المنفذ ${PORT} مستخدم. قد يكون البرنامج يعمل أصلاً: http://localhost:${PORT}` : e); setTimeout(() => process.exit(1), 1500); });
+server.on('error', e => { if (e.code === 'EADDRINUSE') process.parentPort?.postMessage({ busy: true }); if (e.code === 'EADDRINUSE') openBrowser(); console.error(e.code === 'EADDRINUSE' ? `المنفذ ${PORT} مستخدم. قد يكون البرنامج يعمل أصلاً: http://localhost:${PORT}` : e); setTimeout(() => process.exit(1), 1500); });
 server.listen(PORT, HOST, () => {
-  autoBackup(); openBrowser(); console.log(`\n  Al-Ustaz / الأستاذ\n  http://localhost:${PORT}`);
+  autoBackup(); openBrowser(); process.parentPort?.postMessage({ ready: true }); console.log(`\n  Al-Ustaz / الأستاذ\n  http://localhost:${PORT}`);
   if (HOST === '0.0.0.0') for (const L of Object.values(os.networkInterfaces())) for (const i of L) if (i.family === 'IPv4' && !i.internal) console.log(`  http://${i.address}:${PORT}  (LAN)`);
   console.log(`\n  Data: ${DATA}\n`);
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { DB.close(); process.exit(0); });
+process.parentPort?.on('message', () => { DB.close(); process.exit(0); }); // إغلاق من نافذة سطح المكتب

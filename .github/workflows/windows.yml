@@ -1,0 +1,37 @@
+name: windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Install silently, check shortcut, run installed app
+        shell: pwsh
+        run: |
+          npm install --no-save playwright
+          $setup = (Get-ChildItem dist/Alustaz-Setup-*.exe).FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $lnk = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk
+          if (-not $lnk) { throw 'no desktop shortcut' }
+          $exe = "$env:LOCALAPPDATA\Programs\alustaz\Alustaz.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          node desktop/smoke.mjs $exe dist/smoke.png
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alustaz-windows
+          path: |
+            dist/Alustaz-Setup-*.exe
+            dist/smoke.png
