@@ -2,6 +2,7 @@ name: windows
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,3 +36,22 @@ jobs:
           path: |
             dist/Alustaz-Setup-*.exe
             dist/smoke.png
+  release: # نشر الملف الذي نجح فحصه، عند رفع وسم إصدار فقط
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: alustaz-windows, path: out }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NOTES: |
+            برنامج محاسبة ومخزون عربي لويندوز 10 و11 (64 بت)، يعمل دون إنترنت.
+
+            نزّل `Alustaz-Setup` من الأسفل وشغّله، ثم افتح أيقونة «الأستاذ» من سطح المكتب.
+            البرنامج غير موقّع بشهادة، فإذا ظهر تحذير من ويندوز اضغط More info ثم Run anyway.
+            التحديث فوق نسخة سابقة لا يحذف بياناتك.
+        run: gh release create "$TAG" out/Alustaz-Setup-*.exe --repo "$GITHUB_REPOSITORY" --verify-tag --title "الأستاذ ${TAG#v}" --notes "$NOTES"
